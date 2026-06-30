@@ -1,5 +1,6 @@
 using McpGateway.Host.Models;
 using McpGateway.Host.Services;
+using Yarp.ReverseProxy;
 using Yarp.ReverseProxy.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -33,6 +34,11 @@ api.MapDelete("/{id}", (string id, McpServerStore store) =>
 
 api.MapPatch("/{id}/toggle", (string id, McpServerStore store) =>
     store.ToggleServer(id) ? Results.Ok() : Results.NotFound());
+
+api.MapGet("/{id}/health", (string id, IProxyStateLookup lookup) =>
+    lookup.TryGetCluster($"cluster-{id}", out var cluster)
+        ? Results.Ok(new { id, health = cluster.Destinations.Values.Select(d => d.Health.Active.ToString()).FirstOrDefault() ?? "Unknown" })
+        : Results.NotFound());
 
 app.Run();
 

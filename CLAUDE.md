@@ -43,6 +43,7 @@ detection, auth header handling) is `mcp-gateway-registry/registry/core/mcp_clie
   - `POST /api/servers`
   - `DELETE /api/servers/{id}`
   - `PATCH /api/servers/{id}/toggle`
+  - `GET /api/servers/{id}/health` — active health check status (`Unknown`/`Healthy`/`Unhealthy`), via YARP's built-in `ConsecutiveFailures` active health check (30s interval, probes `/` on each backend)
 
 Routing pattern: a server registered with `Id = "github"` is reachable at
 `/proxy/github/{**rest}`, which strips the prefix and forwards `/{rest}` to

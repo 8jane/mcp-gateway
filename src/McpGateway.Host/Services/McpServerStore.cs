@@ -83,6 +83,17 @@ public class McpServerStore : IProxyConfigProvider
             clusters.Add(new ClusterConfig
             {
                 ClusterId = $"cluster-{s.Id}",
+                HealthCheck = new HealthCheckConfig
+                {
+                    Active = new ActiveHealthCheckConfig
+                    {
+                        Enabled = true,
+                        Interval = TimeSpan.FromSeconds(30),
+                        Timeout = TimeSpan.FromSeconds(10),
+                        Policy = "ConsecutiveFailures",
+                        Path = "/"
+                    }
+                },
                 Destinations = new Dictionary<string, DestinationConfig>
                 {
                     ["default"] = new DestinationConfig { Address = s.Url }
