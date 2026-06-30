@@ -1,0 +1,6 @@
+@McpGateway.Host_HostAddress = http://localhost:5199
+
+GET {{McpGateway.Host_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

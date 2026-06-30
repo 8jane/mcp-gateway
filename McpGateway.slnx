@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/McpGateway.Host/McpGateway.Host.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/McpGateway.Host.Tests/McpGateway.Host.Tests.csproj" />
+  </Folder>
+</Solution>
