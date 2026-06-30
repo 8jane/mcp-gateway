@@ -107,4 +107,31 @@ public class ManagementApiTests
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
+
+    [Fact]
+    public async Task GetHealth_RegisteredServer_ReturnsUnknownBeforeFirstProbe()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        var client = factory.CreateClient();
+        await client.PostAsJsonAsync("/api/servers", new McpServerConfig { Id = "github", Url = "http://localhost:3000" });
+
+        var response = await client.GetAsync("/api/servers/github/health");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<HealthResponse>();
+        Assert.Equal("Unknown", body!.Health);
+    }
+
+    [Fact]
+    public async Task GetHealth_UnknownId_ReturnsNotFound()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/api/servers/does-not-exist/health");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    private record HealthResponse(string Id, string Health);
 }
