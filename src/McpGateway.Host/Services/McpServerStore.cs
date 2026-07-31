@@ -1,5 +1,6 @@
 using McpGateway.Host.Models;
 using Yarp.ReverseProxy.Configuration;
+using Yarp.ReverseProxy.Health;
 
 namespace McpGateway.Host.Services;
 
@@ -7,10 +8,15 @@ public class McpServerStore : IProxyConfigProvider
 {
     private readonly object _lock = new();
     private readonly List<McpServerConfig> _servers = [];
+    private readonly TimeSpan _healthCheckInterval;
+    private readonly TimeSpan _healthCheckTimeout;
     private McpProxyConfig _config;
 
     public McpServerStore(IConfiguration configuration)
     {
+        _healthCheckInterval = TimeSpan.FromSeconds(configuration.GetValue("HealthCheck:IntervalSeconds", 30.0));
+        _healthCheckTimeout = TimeSpan.FromSeconds(configuration.GetValue("HealthCheck:TimeoutSeconds", 10.0));
+
         var initial = configuration.GetSection("McpServers").Get<List<McpServerConfig>>() ?? [];
         _servers.AddRange(initial);
         _config = BuildConfig(_servers);
@@ -62,7 +68,7 @@ public class McpServerStore : IProxyConfigProvider
         old.SignalChange();
     }
 
-    private static McpProxyConfig BuildConfig(IEnumerable<McpServerConfig> servers)
+    private McpProxyConfig BuildConfig(IEnumerable<McpServerConfig> servers)
     {
         var routes = new List<RouteConfig>();
         var clusters = new List<ClusterConfig>();
@@ -80,24 +86,48 @@ public class McpServerStore : IProxyConfigProvider
                 ]
             });
 
+            var destinations = new Dictionary<string, DestinationConfig>
+            {
+                ["default"] = new DestinationConfig
+                {
+                    Address = s.Url,
+                    Metadata = new Dictionary<string, string>
+                    {
+                        [VersionAffinityLoadBalancingPolicy.VersionMetadataKey] = s.Version,
+                        [VersionAffinityLoadBalancingPolicy.IsDefaultMetadataKey] = "true"
+                    }
+                }
+            };
+
+            foreach (var (version, url) in s.AlternateVersions)
+            {
+                destinations[$"v-{version}"] = new DestinationConfig
+                {
+                    Address = url,
+                    Metadata = new Dictionary<string, string>
+                    {
+                        [VersionAffinityLoadBalancingPolicy.VersionMetadataKey] = version
+                    }
+                };
+            }
+
             clusters.Add(new ClusterConfig
             {
                 ClusterId = $"cluster-{s.Id}",
+                LoadBalancingPolicy = s.AlternateVersions.Count > 0 ? VersionAffinityLoadBalancingPolicy.PolicyName : null,
                 HealthCheck = new HealthCheckConfig
                 {
+                    AvailableDestinationsPolicy = HealthCheckConstants.AvailableDestinations.HealthyAndUnknown,
                     Active = new ActiveHealthCheckConfig
                     {
                         Enabled = true,
-                        Interval = TimeSpan.FromSeconds(30),
-                        Timeout = TimeSpan.FromSeconds(10),
+                        Interval = _healthCheckInterval,
+                        Timeout = _healthCheckTimeout,
                         Policy = "ConsecutiveFailures",
                         Path = "/"
                     }
                 },
-                Destinations = new Dictionary<string, DestinationConfig>
-                {
-                    ["default"] = new DestinationConfig { Address = s.Url }
-                }
+                Destinations = destinations
             });
         }
 
