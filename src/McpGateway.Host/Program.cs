@@ -140,4 +140,4 @@ virtualMcp.MapPost("/{id}/mcp", async (
 
 app.Run();
 
-public partial class Program;
+
